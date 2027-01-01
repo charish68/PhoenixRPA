@@ -18,7 +18,7 @@ async def test_ai_healing_returns_validation_confidence():
     healed_locator.count = AsyncMock(return_value=1)
 
     body_locator = MagicMock()
-    body_locator.inner_text = AsyncMock(
+    body_locator.evaluate = AsyncMock(
         return_value='<input id="emailInputChanged" type="email">'
     )
 

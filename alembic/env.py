@@ -5,6 +5,7 @@ from sqlalchemy import pool
 
 from alembic import context
 
+from phoenixrpa.core.config import settings
 from phoenixrpa.db.base import Base
 
 # Import models so SQLAlchemy registers their tables
@@ -15,6 +16,12 @@ from phoenixrpa.models.execution_run import ExecutionRun
 
 
 config = context.config
+
+# Use the same database as the app. ConfigParser needs % escaped.
+config.set_main_option(
+    "sqlalchemy.url",
+    settings.database_url.replace("%", "%%"),
+)
 
 
 if config.config_file_name is not None:

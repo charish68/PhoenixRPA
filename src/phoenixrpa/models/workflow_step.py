@@ -62,6 +62,7 @@ class WorkflowStep(Base):
             ondelete="CASCADE",
         ),
         nullable=True,
+        index=True,
     )
 
     branch: Mapped[str | None] = mapped_column(

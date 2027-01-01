@@ -54,16 +54,16 @@ class WorkflowDispatcher:
                 )
             )
 
-            if healing_result is None:
+            # A plain string means the original selector is still on
+            # the page, so the action failed for some other reason.
+            if (
+                healing_result is None
+                or isinstance(healing_result, str)
+                or healing_result.healed_selector is None
+            ):
                 raise
 
             healed = healing_result.healed_selector
-
-            if healed is None:
-                raise RuntimeError(
-                    "Healing returned a result without "
-                    "a healed selector."
-                )
 
             logger.success(
                 f"Selector healed: "
@@ -71,6 +71,11 @@ class WorkflowDispatcher:
                 f"(method={healing_result.method})"
             )
 
+            step.selector = healed
+
+            await action(healed)
+
+            # Save the new selector only once it has worked.
             if (
                 step.job_id is not None
                 and step.step_order is not None
@@ -84,10 +89,6 @@ class WorkflowDispatcher:
                 logger.info(
                     "Updated healed selector in database."
                 )
-
-            step.selector = healed
-
-            await action(healed)
 
             return healing_result.to_dict()
 

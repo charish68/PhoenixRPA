@@ -1,11 +1,39 @@
 import asyncio
-from difflib import SequenceMatcher
+import re
 
 from playwright.async_api import Page
 
 from phoenixrpa.agents.healing_agent import AIHealingAgent
+from phoenixrpa.healing.matching import (
+    MIN_SCORE,
+    name_score,
+    selector_hint,
+)
 from phoenixrpa.healing.models import HealingResult
 from phoenixrpa.core.logger import logger
+
+# What the element is called on screen: its label, or its own text.
+VISIBLE_NAME_JS = """
+el => (el.labels && el.labels[0] ? el.labels[0].innerText
+      : el.matches("button, a") ? el.innerText : "").trim()
+"""
+
+# The AI needs IDs and attributes, which visible text does not contain.
+# Values typed into the page are left out so they are never sent.
+PAGE_CONTEXT_JS = """
+body => [...body.querySelectorAll("input, textarea, button, a, select")]
+  .slice(0, 200)
+  .map(el => {
+    const names = ["id", "name", "type", "data-testid",
+                   "aria-label", "placeholder", "role", "class"];
+    const attrs = names.filter(n => el.getAttribute(n))
+      .map(n => ` ${n}="${el.getAttribute(n)}"`).join("");
+    const tag = el.tagName.toLowerCase();
+    const label = el.labels && el.labels[0] ? el.labels[0].innerText : "";
+    const text = el.matches("button, a") ? el.innerText : label;
+    return `<${tag}${attrs}>${text.trim().slice(0, 80)}`;
+  }).join("\\n")
+"""
 
 
 class HealingService:
@@ -69,7 +97,7 @@ class HealingService:
         try:
             page_context = await self.page.locator(
                 "body"
-            ).inner_text()
+            ).evaluate(PAGE_CONTEXT_JS)
 
             logger.info(
                 f"Attempting AI selector healing for: "
@@ -134,6 +162,52 @@ class HealingService:
             )
             return None
 
+    @staticmethod
+    async def _score_element(
+        element,
+        hint: str,
+    ) -> tuple[str | None, float]:
+        """
+        Return a stable selector for an element and how well
+        its names match the broken selector.
+        """
+
+        element_id = await element.get_attribute("id")
+        attributes = {
+            name: await element.get_attribute(name)
+            for name in (
+                "data-testid",
+                "name",
+                "aria-label",
+                "placeholder",
+            )
+        }
+
+        selector = f'[id="{element_id}"]' if element_id else None
+
+        if element_id and re.fullmatch(r"[A-Za-z_][\w-]*", element_id):
+            selector = f"#{element_id}"
+
+        if selector is None:
+            for name, value in attributes.items():
+                if value:
+                    selector = f'[{name}="{value}"]'
+                    break
+
+        names = [element_id, *attributes.values()]
+        score = max(
+            (name_score(hint, name) for name in names if name),
+            default=0.0,
+        )
+
+        visible_name = await element.evaluate(VISIBLE_NAME_JS)
+
+        if visible_name:
+            # Wording is a weaker signal than an attribute.
+            score = max(score, 0.9 * name_score(hint, visible_name))
+
+        return selector, score
+
     async def find_best_selector(
         self,
         failed_selector: str,
@@ -165,201 +239,59 @@ class HealingService:
             pass
 
         # --------------------------------------------------------
-        # 2. Extract selector hint
+        # 2. Score every element that could be the replacement
         # --------------------------------------------------------
 
-        failed_hint = (
-            failed_selector
-            .replace("#", "")
-            .replace(".", "")
-            .replace("[", "")
-            .replace("]", "")
-            .replace('"', "")
-            .replace("'", "")
-            .lower()
-        )
+        hint = selector_hint(failed_selector)
+        best_selector = None
+        best_score = 0.0
+        ambiguous = False
 
-        # --------------------------------------------------------
-        # 3. Find possible elements
-        # --------------------------------------------------------
-
-        candidates = await self.page.locator(
+        elements = await self.page.locator(
             "input, textarea, button, a, select"
         ).all()
 
-        best_selector = None
-        best_score = 0
-
-        for element in candidates:
+        for element in elements:
 
             try:
-                score = 0
-                selector = None
-
-                element_id = await element.get_attribute(
-                    "id"
-                )
-                name = await element.get_attribute(
-                    "name"
-                )
-                test_id = await element.get_attribute(
-                    "data-testid"
-                )
-                aria_label = await element.get_attribute(
-                    "aria-label"
-                )
-                placeholder = await element.get_attribute(
-                    "placeholder"
+                selector, score = await self._score_element(
+                    element,
+                    hint,
                 )
 
-                # ------------------------------------------------
-                # Build stable selector
-                # ------------------------------------------------
-
-                if element_id:
-                    selector = f"#{element_id}"
-
-                elif test_id:
-                    selector = (
-                        f'[data-testid="{test_id}"]'
-                    )
-
-                elif name:
-                    selector = (
-                        f'[name="{name}"]'
-                    )
-
-                elif aria_label:
-                    selector = (
-                        f'[aria-label="{aria_label}"]'
-                    )
-
-                elif placeholder:
-                    selector = (
-                        f'[placeholder="{placeholder}"]'
-                    )
-
-                if selector is None:
+                if selector is None or score < MIN_SCORE:
                     continue
 
-                # ------------------------------------------------
-                # Exact substring matching
-                # ------------------------------------------------
-
-                values = [
-                    element_id,
-                    name,
-                    test_id,
-                    aria_label,
-                    placeholder,
-                ]
-
-                values = [
-                    str(value).lower()
-                    for value in values
-                    if value
-                ]
-
-                for value in values:
-
-                    if (
-                        failed_hint
-                        and failed_hint in value
-                    ):
-                        score += 10
-
-                # ------------------------------------------------
-                # Fuzzy matching
-                # ------------------------------------------------
-
-                if failed_hint and values:
-
-                    fuzzy_score = max(
-                        SequenceMatcher(
-                            None,
-                            failed_hint,
-                            value,
-                        ).ratio()
-                        for value in values
-                    )
-
-                    logger.debug(
-                        f"Healing candidate: "
-                        f"{selector} "
-                        f"fuzzy={fuzzy_score:.3f}"
-                    )
-
-                    if fuzzy_score >= 0.90:
-                        score += 10
-
-                    elif fuzzy_score >= 0.80:
-                        score += 7
-
-                    elif fuzzy_score >= 0.70:
-                        score += 4
-
-                # ------------------------------------------------
-                # Form element bonus
-                # ------------------------------------------------
-
-                tag_name = await element.evaluate(
-                    "(el) => el.tagName.toLowerCase()"
-                )
-
-                if tag_name in {
-                    "input",
-                    "textarea",
-                    "select",
-                }:
-                    score += 1
-
-                # ------------------------------------------------
-                # Verify selector is unique
-                # ------------------------------------------------
-
-                try:
-                    count = await self.page.locator(
-                        selector
-                    ).count()
-
-                    if count != 1:
-                        continue
-
-                except Exception:
+                if await self.page.locator(selector).count() != 1:
                     continue
-
-                logger.info(
-                    f"HEAL CANDIDATE -> "
-                    f"selector={selector}, "
-                    f"id={element_id}, "
-                    f"name={name}, "
-                    f"aria={aria_label}, "
-                    f"placeholder={placeholder}, "
-                    f"score={score}"
-                )
-
-                # ------------------------------------------------
-                # Best candidate
-                # ------------------------------------------------
-
-                MIN_HEALING_SCORE = 5
-
-                if (
-                    score >= MIN_HEALING_SCORE
-                    and score > best_score
-                ):
-                    best_score = score
-                    best_selector = selector
 
             except Exception as e:
-
                 logger.debug(
-                    f"Unable to inspect healing "
-                    f"candidate: {e}"
+                    f"Unable to inspect healing candidate: {e}"
                 )
+                continue
+
+            logger.info(
+                f"Healing candidate: {selector} "
+                f"(score={score:.2f})"
+            )
+
+            if score > best_score:
+                best_selector, best_score = selector, score
+                ambiguous = False
+
+            elif score == best_score:
+                ambiguous = True
+
+        # Two equally good matches means a guess, so do not take one.
+        if ambiguous:
+            logger.warning(
+                f"Several elements match {failed_selector} equally"
+            )
+            best_selector = None
 
         # --------------------------------------------------------
-        # 4. Deterministic healing succeeded
+        # 3. Deterministic healing succeeded
         # --------------------------------------------------------
 
         if best_selector:
@@ -368,26 +300,21 @@ class HealingService:
                 f"Best healed selector: "
                 f"{failed_selector} -> "
                 f"{best_selector} "
-                f"(score={best_score})"
-            )
-
-            confidence = min(
-                best_score / 21.0,
-                1.0,
+                f"(score={best_score:.2f})"
             )
 
             result = HealingResult(
-            status="HEALED",
-            original_selector=failed_selector,
-            healed_selector=best_selector,
-            method="DETERMINISTIC",
-                        confidence=confidence,
+                status="HEALED",
+                original_selector=failed_selector,
+                healed_selector=best_selector,
+                method="DETERMINISTIC",
+                confidence=best_score,
             )
 
             return result if return_result else best_selector
 
         # --------------------------------------------------------
-        # 5. AI healing fallback
+        # 4. AI healing fallback
         # --------------------------------------------------------
 
         logger.warning(
@@ -413,7 +340,7 @@ class HealingService:
 
             return result if return_result else ai_selector
         # --------------------------------------------------------
-        # 6. Nothing found
+        # 5. Nothing found
         # --------------------------------------------------------
 
         logger.warning(

@@ -14,7 +14,7 @@ def make_page():
     candidates.all = AsyncMock(return_value=[])
 
     body_locator = MagicMock()
-    body_locator.inner_text = AsyncMock(return_value="<input>")
+    body_locator.evaluate = AsyncMock(return_value="<input>")
 
     def locator(selector):
         if selector == "#userEmail":
@@ -105,7 +105,7 @@ async def test_ai_exception_returns_failure_reason():
     candidates.all = AsyncMock(return_value=[])
 
     body_locator = MagicMock()
-    body_locator.inner_text = AsyncMock(
+    body_locator.evaluate = AsyncMock(
         return_value="<input>"
     )
 

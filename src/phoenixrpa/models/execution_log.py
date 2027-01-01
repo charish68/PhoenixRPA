@@ -66,6 +66,11 @@ class ExecutionLog(Base):
         nullable=True,
     )
 
+    healing_method: Mapped[str | None] = mapped_column(
+        String(30),
+        nullable=True,
+    )
+
     healing_confidence: Mapped[float | None] = mapped_column(
         Float,
         nullable=True,

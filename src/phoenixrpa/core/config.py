@@ -16,6 +16,10 @@ class Settings(BaseSettings):
 
     phoenixrpa_extension_path: str
 
+    # Set to true on servers without a display. The recorder
+    # extension only loads when this is false.
+    headless: bool = False
+
     # LLM configuration
     llm_provider: str = "mock"
     llm_api_key: str | None = None

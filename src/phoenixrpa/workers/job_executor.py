@@ -3,6 +3,7 @@
 from loguru import logger
 
 from phoenixrpa.browser.manager import BrowserManager
+from phoenixrpa.core.config import settings
 from phoenixrpa.models.job import JobStatus
 from phoenixrpa.repositories.job_repository import JobRepository
 from phoenixrpa.repositories.workflow_repository import WorkflowRepository
@@ -132,7 +133,7 @@ class JobExecutor:
             )
 
             await browser.start(
-                headless=False,
+                headless=settings.headless,
             )
 
             logger.success(

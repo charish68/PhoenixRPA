@@ -59,7 +59,5 @@ async def test_deterministic_healing_returns_confidence():
     assert result is not None
     assert result.method == "DETERMINISTIC"
     assert result.healed_selector == "#userEmailChanged"
-    assert result.confidence == pytest.approx(
-        15 / 21
-    )
+    assert result.confidence == pytest.approx(1.0)
 

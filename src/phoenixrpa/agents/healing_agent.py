@@ -49,11 +49,16 @@ class AIHealingAgent(HealingAgent):
         if id_match:
             return id_match.group(0)
 
+        # A bare attribute selector, such as [name="email"].
+        if re.fullmatch(r"(?:\[[^\]]+\])+", text):
+            return text
+
         # Look for a common CSS selector beginning with an HTML element.
         selector_match = re.search(
             r"\b(?:input|textarea|button|a|select)"
             r"(?:#[A-Za-z_][A-Za-z0-9_-]*)?"
-            r"(?:\.[A-Za-z_][A-Za-z0-9_-]*)?",
+            r"(?:\.[A-Za-z_][A-Za-z0-9_-]*)?"
+            r"(?:\[[^\]]+\])*",
             text,
             re.IGNORECASE,
         )

@@ -1,0 +1,22 @@
+[
+ {"id":"h-gst","kind":"renamed","failed":"#gstNumber","html":"<input id='gst_number' data-target><input id='pan_number'>"},
+ {"id":"h-otp","kind":"renamed","failed":"#otp","html":"<input id='otpInput' data-target><button id='resendOtp'>Resend</button>"},
+ {"id":"h-mobile","kind":"renamed","failed":"#mobileNo","html":"<input id='mobile-no' data-target><input id='alt-mobile-no'>"},
+ {"id":"h-abbrev","kind":"renamed","failed":"#quantity","html":"<input id='qty' data-target><input id='price'>"},
+ {"id":"h-class","kind":"renamed","failed":".btn-apply","html":"<button id='applyButton' data-target>Apply filters</button><button id='clearButton'>Clear</button>"},
+ {"id":"h-nested","kind":"renamed","failed":"div.login > input[name='user']","html":"<input name='username' data-target><input name='pass' type='password'>"},
+ {"id":"h-plural","kind":"renamed","failed":"#comment","html":"<textarea id='comments' data-target></textarea><input id='title'>"},
+ {"id":"h-framework-prefix","kind":"renamed","failed":"#amount","html":"<input id='mat-input-amount' data-target><input id='mat-input-note'>"},
+ {"id":"h-aria-long","kind":"moved-attribute","failed":"#closeDialog","html":"<button aria-label='Close dialog' data-target>x</button><button aria-label='Maximize'>o</button>"},
+ {"id":"h-testid-kebab","kind":"moved-attribute","failed":"#addToCart","html":"<button data-testid='add-to-cart' data-target>Add</button><button data-testid='add-to-wishlist'>Save</button>"},
+ {"id":"h-placeholder-sentence","kind":"moved-attribute","failed":"#couponCode","html":"<input placeholder='Enter coupon code' data-target><input placeholder='Enter pincode'>"},
+ {"id":"h-link-text","kind":"needs-meaning","failed":"#forgotPassword","html":"<a href='#' id='l1' data-target>Forgot password</a><a href='#' id='l2'>Help</a>"},
+ {"id":"h-synonym-next","kind":"needs-meaning","failed":"#continue","html":"<button id='nextStep' data-target>Next</button><button id='goBack'>Back</button>"},
+ {"id":"h-address2","kind":"removed","failed":"#address2","html":"<input id='address1'><input id='address3'>"},
+ {"id":"h-send","kind":"removed","failed":"#send","html":"<button id='sendLater'>Send later</button><button id='discard'>Discard</button>"},
+ {"id":"h-from","kind":"removed","failed":"#fromAccount","html":"<select id='toAccount'><option>1</option></select><input id='amount'>"},
+ {"id":"h-approve","kind":"removed","failed":"#approve","html":"<button id='disapprove'>Disapprove</button><button id='skip'>Skip</button>"},
+ {"id":"h-qualifier","kind":"removed","failed":"#email","html":"<input id='managerEmail'><input id='employeeId'>"},
+ {"id":"h-two-equal","kind":"removed","failed":"#phone","html":"<input id='home-phone'><input id='work-phone'>"},
+ {"id":"h-all","kind":"removed","failed":"#deleteSelected","html":"<button id='deleteAll'>Delete all</button><button id='selectAll'>Select all</button>"}
+]

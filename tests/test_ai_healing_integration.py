@@ -20,7 +20,7 @@ async def test_ai_fallback_heals_selector():
 
     # Body locator used by AI healing.
     body_locator = MagicMock()
-    body_locator.inner_text = AsyncMock(
+    body_locator.evaluate = AsyncMock(
         return_value=(
             '<input id="emailInputChanged" '
             'type="email">'
